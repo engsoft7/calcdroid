@@ -172,7 +172,7 @@ internal fun ExpressionDisplay(
     fun copyToClipboard() {
         menuOpen = false
         scope.launch {
-            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("CalcDroid", rawText)))
+            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("CalcDroid", copyText(rawText, decimalSep))))
         }
         // Do Android 13 em diante o próprio sistema confirma a cópia; um
         // Toast ali só duplicaria o aviso.

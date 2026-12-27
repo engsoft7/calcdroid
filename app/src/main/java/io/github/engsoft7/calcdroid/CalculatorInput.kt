@@ -42,6 +42,8 @@ private val POSTFIX_KEYS = setOf("%", "!", ")", "x²", "x⁻¹", "mod")
 // Teclas que, sobre um resultado negativo, pedem parênteses: (−3)² = 9, e
 // não −3² = −9.
 private val POWER_KEYS = setOf("^", "x²", "x⁻¹", "!")
+// Fora os dígitos, o que pode terminar um valor.
+private const val ENDS_VALUE = ")πex%!"
 // Expoente que ficou pendurado ao apagar um resultado como "1.5E+12".
 private val DANGLING_EXPONENT = Regex("E[+-]?$")
 
@@ -88,13 +90,13 @@ private fun CalcState.recallMemory(): CalcState {
     } else {
         this
     }
-    // Um número negativo logo depois de outro número viraria subtração
-    // ("5" + "-3" = "5-3"); entre parênteses fica multiplicação: 5(-3).
-    val token = if (memory < 0 && base.expression.lastOrNull()?.let { it.isDigit() || it == ')' } == true) {
-        "($text)"
-    } else {
-        text
-    }
+    // Logo depois de um valor, o número da memória multiplica: 5 MR vira 5(3).
+    // Sem os parênteses, um negativo viraria subtração ("5-3", "π-3") e um
+    // positivo grudaria nos dígitos ("53").
+    val last = base.expression.lastOrNull()
+    val afterNumber = last != null && (last.isDigit() || last == '.')
+    val afterValue = afterNumber || (last != null && last in ENDS_VALUE)
+    val token = if (afterNumber || (memory < 0 && afterValue)) "($text)" else text
     return base.appendLimited(token)
 }
 
@@ -273,7 +275,9 @@ fun CalcState.preview(degrees: Boolean = true): String? {
 
 // ---- Colar ----
 
-private const val PASTE_ALLOWED = "0123456789.+-*/^()%!πe"
+private const val PASTE_ALLOWED = "0123456789.+-*/^()%!πeE"
+// 1.5e+12 ou 2E3 vindos de outro app (ou copiados do próprio visor).
+private val PASTED_EXPONENT = Regex("(?<=[0-9.])[eE](?=[+-]?[0-9])")
 
 /**
  * Converte um texto copiado de outro app numa conta que o teclado entende,
@@ -285,7 +289,7 @@ fun sanitizePasted(text: String, decimalSep: Char = ','): String? {
         .replace('×', '*').replace('÷', '/').replace('−', '-').replace('–', '-')
         .replace(" ", "").replace(" ", "")
     if (t.isEmpty()) return null
-    t = normalizeSeparators(t, decimalSep)
+    t = normalizeSeparators(t, decimalSep).replace(PASTED_EXPONENT, "E")
     if (t.any { it !in PASTE_ALLOWED } || t.length > 60) return null
     return try {
         ExpressionEvaluator.evaluate(autoCloseParentheses(t))
@@ -316,11 +320,19 @@ private fun commaOrDotAlone(t: String, sep: Char, decimalSep: Char): String {
     // O separador do idioma é decimal. O outro também é, a não ser que
     // apareça em grupos de exatamente 3 dígitos ("1.234.567" no inglês
     // seria milhar com vírgula; "12.500" no português, milhar com ponto).
+    // Um grupo de milhar nunca começa com zero: "0.125" é decimal.
     if (sep == decimalSep) return t.replace(sep, '.')
-    val thousandsPattern = Regex("\\d{1,3}(\\${sep}\\d{3})+(?!\\d)")
-    val looksThousands = thousandsPattern.containsMatchIn(t) && !Regex("\\${sep}\\d{1,2}(?!\\d)|\\${sep}\\d{4,}").containsMatchIn(t)
+    val thousandsPattern = Regex("(?<!\\d)[1-9]\\d{0,2}(\\${sep}\\d{3})+(?!\\d)")
+    val looksThousands = thousandsPattern.containsMatchIn(t) && !Regex("\\${sep}\\d{1,2}(?!\\d)|\\${sep}\\d{4,}|(?<!\\d)0\\${sep}").containsMatchIn(t)
     return if (looksThousands) t.replace(sep.toString(), "") else t.replace(sep, '.')
 }
+
+/**
+ * O que está no visor, para a área de transferência, com o decimal do idioma.
+ * Com o ponto interno, 12.345 (doze e pouco) colado num celular em português
+ * voltava como 12345.
+ */
+fun copyText(rawText: String, decimalSep: Char = ','): String = rawText.replace('.', decimalSep)
 
 /** Cola no visor: depois de um resultado substitui, senão acrescenta. */
 fun CalcState.paste(text: String): CalcState {
