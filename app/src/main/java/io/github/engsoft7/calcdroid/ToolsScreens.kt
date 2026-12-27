@@ -94,15 +94,23 @@ private fun ResultCard(rows: List<Pair<String, String>>, colors: CalcColors, mes
     }
 }
 
+private val ONE_GROUP = Regex("-?[1-9]\\d{0,2}\\.\\d{3}")
+// "1.000.000" só pode ser milhar, em qualquer campo.
+private val MANY_GROUPS = Regex("-?[1-9]\\d{0,2}(\\.\\d{3}){2,}")
+
 /**
  * Número digitado num campo. Aceita o separador de milhar do idioma
  * ("1,000.50" em inglês, "1.000,50" em português) e, sem ele, tanto "," quanto
  * "." como decimal (o teclado numérico de alguns aparelhos só tem o ponto).
+ *
+ * Em campos de dinheiro ([money]), pontos separando grupos de três algarismos
+ * são de milhar: "10.000" num celular em português é dez mil, e não dez.
  */
-fun parseField(text: String, decimalSep: Char = ','): Double? {
+fun parseField(text: String, decimalSep: Char = ',', money: Boolean = false): Double? {
     var t = text.trim().replace(" ", "").replace("\u00A0", "")
     t = if (decimalSep == '.') t.replace(",", "")
     else if (t.contains('.') && t.contains(',')) t.replace(".", "").replace(',', '.')
+    else if (MANY_GROUPS.matches(t) || (money && ONE_GROUP.matches(t))) t.replace(".", "")
     else t.replace(',', '.')
     return t.toDoubleOrNull()?.takeIf { it.isFinite() }
 }
@@ -219,10 +227,10 @@ fun FinanceScreen(colors: CalcColors, decimalSep: Char, modifier: Modifier = Mod
                 LabeledField(stringResource(R.string.fin_rate), rate, { rate = it }, colors)
                 LabeledField(stringResource(R.string.fin_periods), periods, { periods = it }, colors)
                 LabeledField(stringResource(R.string.fin_deposit), deposit, { deposit = it }, colors)
-                val p = parseField(principal, decimalSep) ?: if (principal.isBlank()) 0.0 else null
+                val p = parseField(principal, decimalSep, money = true) ?: if (principal.isBlank()) 0.0 else null
                 val i = parseField(rate, decimalSep)
                 val n = parseField(periods, decimalSep)
-                val d = parseField(deposit, decimalSep) ?: if (deposit.isBlank()) 0.0 else null
+                val d = parseField(deposit, decimalSep, money = true) ?: if (deposit.isBlank()) 0.0 else null
                 if (p != null && i != null && n != null && d != null && n >= 0 && (p != 0.0 || d != 0.0)) {
                     val total = Finance.compound(p, i, n, d)
                     val invested = p + d * n
@@ -241,7 +249,7 @@ fun FinanceScreen(colors: CalcColors, decimalSep: Char, modifier: Modifier = Mod
                 LabeledField(stringResource(R.string.fin_loan), loan, { loan = it }, colors)
                 LabeledField(stringResource(R.string.fin_rate), loanRate, { loanRate = it }, colors)
                 LabeledField(stringResource(R.string.fin_count), count, { count = it }, colors)
-                val a = parseField(loan, decimalSep)
+                val a = parseField(loan, decimalSep, money = true)
                 val i = parseField(loanRate, decimalSep)
                 val n = parseField(count, decimalSep)?.takeIf { it >= 1 && it <= 1200 && it == kotlin.math.floor(it) }?.toInt()
                 if (a != null && i != null && n != null) {
@@ -260,8 +268,8 @@ fun FinanceScreen(colors: CalcColors, decimalSep: Char, modifier: Modifier = Mod
                 Text(stringResource(R.string.fin_percent_note), color = colors.secondaryText, fontSize = 13.sp)
                 LabeledField(stringResource(R.string.fin_from), from, { from = it }, colors)
                 LabeledField(stringResource(R.string.fin_to), to, { to = it }, colors)
-                val a = parseField(from, decimalSep)
-                val b = parseField(to, decimalSep)
+                val a = parseField(from, decimalSep, money = true)
+                val b = parseField(to, decimalSep, money = true)
                 if (a != null && b != null) {
                     ResultCard(
                         listOf(

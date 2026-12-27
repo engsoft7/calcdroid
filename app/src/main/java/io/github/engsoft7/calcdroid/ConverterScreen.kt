@@ -84,7 +84,12 @@ fun ConverterScreen(colors: CalcColors, decimalSep: Char, modifier: Modifier = M
     } else {
         val value = input.toDoubleOrNull()
         if (value == null || from == null || to == null) invalid
-        else prettyNumber(formatNumber(UnitConverter.convert(value, from, to)), decimalSep)
+        else {
+            // 1 bit em TB é 1,25E-13, e não 0. Na temperatura, um valor desses
+            // é só o arredondamento de um zero.
+            val converted = UnitConverter.convert(value, from, to)
+            prettyNumber(formatNumber(converted, showTiny = categoryId != "temperature"), decimalSep)
+        }
     }
     val shownInput = if (isBases) input else input.replace('.', decimalSep)
 

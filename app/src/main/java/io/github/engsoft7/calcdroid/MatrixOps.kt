@@ -9,6 +9,14 @@ import kotlin.math.abs
  */
 object MatrixOps {
 
+    /**
+     * Abaixo disto um pivô é só resíduo de arredondamento, e a matriz é
+     * singular. É relativo ao maior valor dela: numa matriz de centenas de
+     * milhares o resíduo passa de 1E-12 e virava uma "inversa" sem sentido.
+     */
+    private fun pivotTolerance(a: Array<DoubleArray>): Double =
+        a.size * 1e-15 * a.maxOf { row -> row.maxOf { abs(it) } }
+
     fun add(a: Array<DoubleArray>, b: Array<DoubleArray>): Array<DoubleArray> =
         Array(a.size) { i -> DoubleArray(a.size) { j -> a[i][j] + b[i][j] } }
 
@@ -31,6 +39,7 @@ object MatrixOps {
 
     fun determinant(matrix: Array<DoubleArray>): Double {
         val n = matrix.size
+        val tolerance = pivotTolerance(matrix)
         val m = Array(n) { matrix[it].clone() }
         var det = 1.0
         for (col in 0 until n) {
@@ -38,7 +47,7 @@ object MatrixOps {
             for (row in col + 1 until n) {
                 if (abs(m[row][col]) > abs(m[pivot][col])) pivot = row
             }
-            if (abs(m[pivot][col]) < 1e-12) return 0.0
+            if (abs(m[pivot][col]) <= tolerance) return 0.0
             if (pivot != col) {
                 val tmp = m[pivot]; m[pivot] = m[col]; m[col] = tmp
                 det = -det
@@ -55,6 +64,7 @@ object MatrixOps {
     /** Retorna null quando a matriz é singular (determinante zero). */
     fun inverse(matrix: Array<DoubleArray>): Array<DoubleArray>? {
         val n = matrix.size
+        val tolerance = pivotTolerance(matrix)
         // Matriz aumentada [A | I], reduzida por Gauss-Jordan até [I | A⁻¹]
         val m = Array(n) { i ->
             DoubleArray(2 * n) { j ->
@@ -70,7 +80,7 @@ object MatrixOps {
             for (row in col + 1 until n) {
                 if (abs(m[row][col]) > abs(m[pivot][col])) pivot = row
             }
-            if (abs(m[pivot][col]) < 1e-12) return null
+            if (abs(m[pivot][col]) <= tolerance) return null
             if (pivot != col) {
                 val tmp = m[pivot]; m[pivot] = m[col]; m[col] = tmp
             }
@@ -92,13 +102,14 @@ object MatrixOps {
      */
     fun solve(a: Array<DoubleArray>, b: DoubleArray): DoubleArray? {
         val n = a.size
+        val tolerance = pivotTolerance(a)
         val m = Array(n) { i -> DoubleArray(n + 1) { j -> if (j < n) a[i][j] else b[i] } }
         for (col in 0 until n) {
             var pivot = col
             for (row in col + 1 until n) {
                 if (abs(m[row][col]) > abs(m[pivot][col])) pivot = row
             }
-            if (abs(m[pivot][col]) < 1e-12) return null
+            if (abs(m[pivot][col]) <= tolerance) return null
             if (pivot != col) {
                 val tmp = m[pivot]; m[pivot] = m[col]; m[col] = tmp
             }
