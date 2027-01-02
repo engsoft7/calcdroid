@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -53,6 +54,7 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -361,11 +363,11 @@ internal fun HistoryPanel(
             }
         }
         if (entries.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 Text(stringResource(R.string.history_empty), color = colors.secondaryText, fontSize = 15.sp)
             }
         } else {
-            LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 items(entries) { entry ->
                     Column(
                         modifier = Modifier
@@ -391,6 +393,29 @@ internal fun HistoryPanel(
                 }
             }
         }
+        PrivacyPolicyLink(colors, Modifier.align(Alignment.CenterHorizontally))
+    }
+}
+
+/**
+ * Abre a política de privacidade no navegador. O Google Play pede a política
+ * também dentro do app, não só na ficha; ela fica junto do histórico, que é o
+ * que o app guarda.
+ */
+@Composable
+private fun PrivacyPolicyLink(colors: CalcColors, modifier: Modifier = Modifier) {
+    val uriHandler = LocalUriHandler.current
+    val url = stringResource(R.string.privacy_policy_url)
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            // Sem navegador no aparelho não há o que abrir, e o app não pode fechar por isso.
+            .clickable(role = Role.Button) { runCatching { uriHandler.openUri(url) } }
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(stringResource(R.string.privacy_policy), fontSize = 14.sp, color = colors.accent)
     }
 }
 
