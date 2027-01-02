@@ -1,22 +1,27 @@
 package io.github.engsoft7.calcdroid
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.engsoft7.calcdroid.ui.theme.CalcDroidTheme
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -154,6 +159,32 @@ class CalculatorUiTest {
         // Tocar numa conta a devolve ao visor e fecha o painel.
         rule.onNodeWithText("2+2 =").performClick()
         rule.onNodeWithText("2+2").assertIsDisplayed()
+    }
+
+    /** O Google Play pede a política também dentro do app; ela abre com o histórico vazio ou cheio. */
+    @Test
+    fun historicoAbreAPoliticaDePrivacidade() {
+        val opened = mutableListOf<String>()
+        val browser = object : UriHandler {
+            override fun openUri(uri: String) { opened += uri }
+        }
+        rule.setContent {
+            CalcDroidTheme {
+                CompositionLocalProvider(LocalUriHandler provides browser) {
+                    BeautifulCalculatorScreen(mode = MODE_BASIC, onModeChange = {})
+                }
+            }
+        }
+        rule.onNodeWithText("History").performClick()
+        rule.onNodeWithText("Privacy policy").assertIsDisplayed().performClick()
+        // Com o painel aberto há dois "History": o botão, que vem primeiro, e o título.
+        rule.onAllNodesWithText("History")[0].performClick()
+        keys("2", "Plus", "2", "Equals")
+        rule.onNodeWithText("History").performClick()
+        rule.onNodeWithText("2+2 =").assertIsDisplayed()
+        rule.onNodeWithText("Privacy policy").assertIsDisplayed().performClick()
+        val page = "https://engsoft7.com.br/CalcDroid/privacy-policy-en.html"
+        assertEquals(listOf(page, page), opened)
     }
 
     @Test

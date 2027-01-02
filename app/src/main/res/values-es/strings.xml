@@ -14,6 +14,8 @@
     <string name="share_history_title">Compartir historial de cálculos</string>
     <string name="clear">Borrar</string>
     <string name="history_empty">Tus cálculos aparecerán aquí.</string>
+    <string name="privacy_policy">Política de privacidad</string>
+    <string name="privacy_policy_url">https://engsoft7.com.br/CalcDroid/privacy-policy-en.html</string>
     <string name="error">Error</string>
     <string name="copied">¡Copiado!</string>
     <string name="copy">Copiar</string>
